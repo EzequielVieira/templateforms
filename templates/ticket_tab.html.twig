@@ -1,0 +1,52 @@
+<form method="post" action="{{ form_url }}" class="p-3" data-submit-once>
+    <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="id" value="{{ form.getID() }}">
+
+    {% if pending > 0 %}
+        <div class="alert alert-warning">
+            {{ _n('%d mandatory question without an answer.', '%d mandatory questions without an answer.', pending, 'templateforms')|format(pending) }}
+            {% if form.fields.is_blocking %}{{ __('The ticket cannot be solved until they are answered.', 'templateforms') }}{% endif %}
+        </div>
+    {% else %}
+        <div class="alert alert-success">{{ __('All mandatory questions are answered.', 'templateforms') }}</div>
+    {% endif %}
+
+    {% for answer in answers %}
+        {% set field_id = 'tf-answer-' ~ answer.id %}
+        {% set field_name = 'answers[' ~ answer.id ~ ']' %}
+        {% set disabled = can_answer ? '' : 'disabled' %}
+        <div class="mb-4">
+            {% if answer.type == 'checkbox' %}
+                <input type="hidden" name="{{ field_name }}" value="0" {{ disabled }}>
+                <label class="form-check mb-1">
+                    <input type="checkbox" class="form-check-input" id="{{ field_id }}" name="{{ field_name }}" value="1" {{ answer.value ? 'checked' : '' }} {{ disabled }}>
+                    <span class="form-check-label">{{ answer.name }}{% if answer.is_mandatory %}<span class="text-danger ms-1">*</span>{% endif %}</span>
+                </label>
+            {% else %}
+                <label class="form-label {{ answer.is_mandatory ? 'required' : '' }}" for="{{ field_id }}">{{ answer.name }}</label>
+                {% if answer.type == 'textarea' %}
+                    <textarea class="form-control" id="{{ field_id }}" name="{{ field_name }}" rows="3" {{ disabled }}>{{ answer.value }}</textarea>
+                {% elseif answer.type == 'select' %}
+                    <select class="form-select" id="{{ field_id }}" name="{{ field_name }}" {{ disabled }}>
+                        <option value="">-----</option>
+                        {% for option in answer.options_list %}
+                            <option value="{{ option }}" {{ answer.value is same as(option) ? 'selected' : '' }}>{{ option }}</option>
+                        {% endfor %}
+                    </select>
+                {% else %}
+                    <input type="{{ answer.type }}" class="form-control" id="{{ field_id }}" name="{{ field_name }}" value="{{ answer.value }}" {{ answer.type == 'number' ? 'step="any"' : '' }} {{ disabled }}>
+                {% endif %}
+            {% endif %}
+            {% if answer.description %}<div class="form-hint">{{ answer.description|nl2br }}</div>{% endif %}
+            {% if answer.user_name %}
+                <div class="text-muted small mt-1">{{ __('Last change: %1$s, %2$s', 'templateforms')|format(answer.user_name, answer.date_answer|formatted_datetime) }}</div>
+            {% endif %}
+        </div>
+    {% endfor %}
+
+    {% if can_answer %}
+        <button type="submit" name="save" value="1" class="btn btn-primary">
+            <i class="ti ti-device-floppy me-1" aria-hidden="true"></i>{{ __('Save answers', 'templateforms') }}
+        </button>
+    {% endif %}
+</form>

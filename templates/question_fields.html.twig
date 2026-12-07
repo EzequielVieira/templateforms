@@ -1,0 +1,40 @@
+{# Campos de uma pergunta: usado para adicionar e para editar. #}
+{% set uid = 'tf' ~ random() %}
+<div class="row g-3" id="{{ uid }}">
+    <div class="col-12 col-md-6">
+        <label class="form-label required" for="{{ uid }}-name">{{ __('Question', 'templateforms') }}</label>
+        <input type="text" class="form-control" id="{{ uid }}-name" name="name" maxlength="255" required value="{{ question.name|default('') }}">
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ uid }}-type">{{ __('Type', 'templateforms') }}</label>
+        <select class="form-select" id="{{ uid }}-type" name="type">
+            {% for value, label in types %}
+                <option value="{{ value }}" {{ question.type|default('text') == value ? 'selected' : '' }}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-3 d-flex align-items-end">
+        <input type="hidden" name="is_mandatory" value="0">
+        <label class="form-check mb-2">
+            <input type="checkbox" class="form-check-input" name="is_mandatory" value="1" {{ question.is_mandatory|default(0) ? 'checked' : '' }}>
+            <span class="form-check-label">{{ __('Mandatory', 'templateforms') }}</span>
+        </label>
+    </div>
+    <div class="col-12" data-tf-options>
+        <label class="form-label" for="{{ uid }}-options">{{ __('List options (one per line)', 'templateforms') }}</label>
+        <textarea class="form-control" id="{{ uid }}-options" name="_options_text" rows="4">{{ question.options_list|default([])|join("\n") }}</textarea>
+    </div>
+    <div class="col-12">
+        <label class="form-label" for="{{ uid }}-description">{{ __('Help text (optional)', 'templateforms') }}</label>
+        <textarea class="form-control" id="{{ uid }}-description" name="description" rows="2">{{ question.description|default('') }}</textarea>
+    </div>
+</div>
+<script>
+    (() => {
+        const root = document.getElementById('{{ uid }}');
+        const type = root.querySelector('select[name="type"]');
+        const toggle = () => root.querySelector('[data-tf-options]').classList.toggle('d-none', type.value !== 'select');
+        type.addEventListener('change', toggle);
+        toggle();
+    })();
+</script>

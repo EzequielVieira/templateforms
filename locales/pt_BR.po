@@ -1,0 +1,138 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: templateforms 1.0.0\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Ticket template forms"
+msgstr "Formulários nos modelos de chamado"
+
+msgid "Form"
+msgid_plural "Forms"
+msgstr[0] "Formulário"
+msgstr[1] "Formulários"
+
+msgid "Question"
+msgid_plural "Questions"
+msgstr[0] "Pergunta"
+msgstr[1] "Perguntas"
+
+msgid "Questions"
+msgstr "Perguntas"
+
+msgid "Answer"
+msgid_plural "Answers"
+msgstr[0] "Resposta"
+msgstr[1] "Respostas"
+
+msgid "Short text"
+msgstr "Texto curto"
+
+msgid "Long text"
+msgstr "Texto longo"
+
+msgid "Number"
+msgstr "Número"
+
+msgid "Date"
+msgstr "Data"
+
+msgid "List"
+msgstr "Lista"
+
+msgid "Checkbox"
+msgstr "Caixa de seleção"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Mandatory"
+msgstr "Obrigatória"
+
+msgid "List options (one per line)"
+msgstr "Opções da lista (uma por linha)"
+
+msgid "Help text (optional)"
+msgstr "Texto de ajuda (opcional)"
+
+msgid "The question text is required."
+msgstr "O texto da pergunta é obrigatório."
+
+msgid "Unknown question type."
+msgstr "Tipo de pergunta desconhecido."
+
+msgid "A list question needs at least one option."
+msgstr "Uma pergunta do tipo lista precisa de pelo menos uma opção."
+
+msgid "Every ticket created from this template, including by recurrence, receives a copy of this form for the technician to answer. Changes made here only affect new tickets."
+msgstr "Todo chamado criado a partir deste modelo, inclusive pela recorrência, recebe uma cópia deste formulário para o técnico responder. Alterações feitas aqui só valem para novos chamados."
+
+msgid "Attach the form to new tickets"
+msgstr "Anexar o formulário aos novos chamados"
+
+msgid "Prevent solving while mandatory questions are unanswered"
+msgstr "Impedir a solução enquanto houver pergunta obrigatória sem resposta"
+
+msgid "No questions yet. Without questions, no form is attached to the tickets."
+msgstr "Nenhuma pergunta ainda. Sem perguntas, nenhum formulário é anexado aos chamados."
+
+msgid "Add a question"
+msgstr "Adicionar pergunta"
+
+msgid "Move up"
+msgstr "Mover para cima"
+
+msgid "Move down"
+msgstr "Mover para baixo"
+
+msgid "Delete this question? Existing tickets keep their copy."
+msgstr "Excluir esta pergunta? Os chamados existentes mantêm a cópia deles."
+
+msgid "Copy the questions from another template"
+msgstr "Copiar as perguntas de outro modelo"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Questions copied: %d"
+msgstr "Perguntas copiadas: %d"
+
+msgid "Settings saved."
+msgstr "Configurações salvas."
+
+msgid "Answers saved."
+msgstr "Respostas salvas."
+
+msgid "Save answers"
+msgstr "Salvar respostas"
+
+msgid "Invalid answers were not saved: %s"
+msgstr "Respostas inválidas não foram salvas: %s"
+
+msgid "%d mandatory question without an answer."
+msgid_plural "%d mandatory questions without an answer."
+msgstr[0] "%d pergunta obrigatória sem resposta."
+msgstr[1] "%d perguntas obrigatórias sem resposta."
+
+msgid "Form: %d mandatory question to answer"
+msgid_plural "Form: %d mandatory questions to answer"
+msgstr[0] "Formulário: %d pergunta obrigatória a responder"
+msgstr[1] "Formulário: %d perguntas obrigatórias a responder"
+
+msgid "The ticket cannot be solved until they are answered."
+msgstr "O chamado não pode ser solucionado até que sejam respondidas."
+
+msgid "All mandatory questions are answered."
+msgstr "Todas as perguntas obrigatórias foram respondidas."
+
+msgid "Last change: %1$s, %2$s"
+msgstr "Última alteração: %1$s, %2$s"
+
+msgid "Form: %1$s: %2$s → %3$s"
+msgstr "Formulário: %1$s: %2$s → %3$s"
+
+msgid "Ticket %1$d cannot be solved. Mandatory form questions without an answer: %2$s"
+msgstr "O chamado %1$d não pode ser solucionado. Perguntas obrigatórias do formulário sem resposta: %2$s"
