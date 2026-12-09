@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: templateforms 1.0.0\n"
+"Project-Id-Version: templateforms 1.1.0\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -136,3 +136,143 @@ msgstr "Formulário: %1$s: %2$s → %3$s"
 
 msgid "Ticket %1$d cannot be solved. Mandatory form questions without an answer: %2$s"
 msgstr "O chamado %1$d não pode ser solucionado. Perguntas obrigatórias do formulário sem resposta: %2$s"
+
+msgid "Yes / No / Not applicable"
+msgstr "Sim / Não / Não se aplica"
+
+msgid "N/A"
+msgstr "Não se aplica"
+
+msgid "%1$s to %2$s"
+msgstr "%1$s a %2$s"
+
+msgid "at least %s"
+msgstr "mínimo %s"
+
+msgid "at most %s"
+msgstr "máximo %s"
+
+msgid "The minimum and maximum must be numbers."
+msgstr "O mínimo e o máximo precisam ser números."
+
+msgid "The minimum cannot be greater than the maximum."
+msgstr "O mínimo não pode ser maior que o máximo."
+
+msgid "Form: %s"
+msgstr "Formulário: %s"
+
+msgid "Send at most %d photos at a time."
+msgstr "Envie no máximo %d fotos por vez."
+
+msgid "The file \"%s\" did not arrive. Try again."
+msgstr "O arquivo \"%s\" não chegou inteiro. Tente de novo."
+
+msgid "Only photos are accepted here: \"%s\"."
+msgstr "Aqui só são aceitas fotos: \"%s\"."
+
+msgid "%s (photo)"
+msgstr "%s (foto)"
+
+msgid "This question does not accept photos."
+msgstr "Esta pergunta não aceita fotos."
+
+msgid "Form: %1$s: note: %2$s"
+msgstr "Formulário: %1$s: observação: %2$s"
+
+msgid "Form: %1$s: %2$d photo added"
+msgid_plural "Form: %1$s: %2$d photos added"
+msgstr[0] "Formulário: %1$s: %2$d foto adicionada"
+msgstr[1] "Formulário: %1$s: %2$d fotos adicionadas"
+
+msgid "Form: %1$s: %2$d photo removed"
+msgid_plural "Form: %1$s: %2$d photos removed"
+msgstr[0] "Formulário: %1$s: %2$d foto removida"
+msgstr[1] "Formulário: %1$s: %2$d fotos removidas"
+
+msgid "Photo removed from the question."
+msgstr "Foto removida da pergunta."
+
+msgid "Answer that indicates a problem"
+msgstr "Resposta que indica problema"
+
+msgid "None"
+msgstr "Nenhuma"
+
+msgid "This answer is marked as non-conforming."
+msgstr "Essa resposta fica marcada como não conforme."
+
+msgid "Minimum"
+msgstr "Mínimo"
+
+msgid "Maximum"
+msgstr "Máximo"
+
+msgid "Unit"
+msgstr "Unidade"
+
+msgid "Optional. A value outside the range is marked as non-conforming."
+msgstr "Opcional. Valor fora da faixa fica marcado como não conforme."
+
+msgid "Photos"
+msgstr "Fotos"
+
+msgid "Not allowed"
+msgstr "Não permitir"
+
+msgid "Optional"
+msgstr "Opcionais"
+
+msgid "Required"
+msgstr "Obrigatória (pelo menos uma)"
+
+msgid "Allow a note"
+msgstr "Permitir observação"
+
+msgid "Expected: %s"
+msgstr "Esperado: %s"
+
+msgid "Problem if: %s"
+msgstr "Problema se: %s"
+
+msgid "Photo required"
+msgstr "Foto obrigatória"
+
+msgid "Photos allowed"
+msgstr "Fotos permitidas"
+
+msgid "No photos"
+msgstr "Sem fotos"
+
+msgid "No note"
+msgstr "Sem observação"
+
+msgid "%d non-conforming item"
+msgid_plural "%d non-conforming items"
+msgstr[0] "%d item não conforme"
+msgstr[1] "%d itens não conformes"
+
+msgid "Non-conforming"
+msgstr "Não conforme"
+
+msgid "Clear"
+msgstr "Limpar"
+
+msgid "Note"
+msgstr "Observação"
+
+msgid "Remove photo"
+msgstr "Remover foto"
+
+msgid "Remove this photo from the question and from the ticket attachments?"
+msgstr "Remover esta foto da pergunta e dos anexos do chamado?"
+
+msgid "Photo (required)"
+msgstr "Foto (obrigatória)"
+
+msgid "Add photos"
+msgstr "Adicionar fotos"
+
+msgid "Form: %d non-conforming item"
+msgid_plural "Form: %d non-conforming items"
+msgstr[0] "Formulário: %d item não conforme"
+msgstr[1] "Formulário: %d itens não conformes"

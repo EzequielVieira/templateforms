@@ -10,11 +10,12 @@
  */
 
 use Glpi\Plugin\Hooks;
+use GlpiPlugin\Templateforms\Photos;
 use GlpiPlugin\Templateforms\SolveGuard;
 use GlpiPlugin\Templateforms\TemplateForm;
 use GlpiPlugin\Templateforms\TicketForm;
 
-define('PLUGIN_TEMPLATEFORMS_VERSION', '1.0.0');
+define('PLUGIN_TEMPLATEFORMS_VERSION', '1.1.0');
 define('PLUGIN_TEMPLATEFORMS_MIN_GLPI', '11.0.0');
 define('PLUGIN_TEMPLATEFORMS_MAX_GLPI', '11.0.99');
 
@@ -60,13 +61,17 @@ function plugin_init_templateforms(): void
         Ticket::class => [SolveGuard::class, 'onTicketUpdate'],
     ];
     // Segunda checagem: o status também pode ser definido por regras de negócio.
-    $PLUGIN_HOOKS[Hooks::POST_PREPAREUPDATE]['templateforms'] = [
-        Ticket::class => [SolveGuard::class, 'onTicketUpdatePrepared'],
-    ];
+    // O gancho não existe no GLPI 11.0.6, e citar a constante lá derruba o plugin.
+    if (defined(Hooks::class . '::POST_PREPAREUPDATE')) {
+        $PLUGIN_HOOKS[Hooks::POST_PREPAREUPDATE]['templateforms'] = [
+            Ticket::class => [SolveGuard::class, 'onTicketUpdatePrepared'],
+        ];
+    }
 
     $PLUGIN_HOOKS[Hooks::ITEM_PURGE]['templateforms'] = [
         Ticket::class         => [TicketForm::class, 'onTicketPurged'],
         TicketTemplate::class => [TemplateForm::class, 'onTemplatePurged'],
+        Document::class       => [Photos::class, 'onDocumentPurged'],
     ];
 
     // Aviso no painel lateral do chamado.

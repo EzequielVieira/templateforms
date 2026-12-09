@@ -15,6 +15,12 @@ class Question extends CommonDBChild
     public static $items_id = 'tickettemplates_id';
     public $dohistory       = true;
 
+    /** Campos que passam do modelo para a cópia no chamado (e para outro modelo, ao copiar). */
+    public const COPIED_FIELDS = [
+        'name', 'description', 'type', 'options', 'is_mandatory',
+        'unit', 'min_value', 'max_value', 'alert_value', 'allow_note', 'photos',
+    ];
+
     public static function getTypeName($nb = 0)
     {
         return _n('Question', 'Questions', $nb, 'templateforms');
@@ -96,6 +102,47 @@ class Question extends CommonDBChild
             $input['options'] = null;
         } elseif (self::decodeOptions($input['options'] ?? $this->fields['options'] ?? null) === []) {
             return $this->refuse(__('A list question needs at least one option.', 'templateforms'));
+        }
+
+        // Faixa e unidade só valem para número.
+        if ($type === QuestionType::Number) {
+            foreach (['min_value', 'max_value'] as $bound) {
+                if (!array_key_exists($bound, $input)) {
+                    continue;
+                }
+                $text = trim((string) $input[$bound]);
+                $input[$bound] = $text === '' ? null : QuestionType::number($text);
+                if ($text !== '' && $input[$bound] === null) {
+                    return $this->refuse(__('The minimum and maximum must be numbers.', 'templateforms'));
+                }
+            }
+            $min = array_key_exists('min_value', $input) ? $input['min_value'] : ($this->fields['min_value'] ?? null);
+            $max = array_key_exists('max_value', $input) ? $input['max_value'] : ($this->fields['max_value'] ?? null);
+            if ($min !== null && $max !== null && (float) $min > (float) $max) {
+                return $this->refuse(__('The minimum cannot be greater than the maximum.', 'templateforms'));
+            }
+            if (isset($input['unit'])) {
+                $input['unit'] = mb_substr(trim((string) $input['unit']), 0, 20);
+            }
+        } else {
+            $input['unit']      = '';
+            $input['min_value'] = null;
+            $input['max_value'] = null;
+        }
+
+        // Resposta que indica problema, só para Sim / Não / Não se aplica.
+        if ($type === QuestionType::YesNo) {
+            $alert = (string) ($input['alert_value'] ?? $this->fields['alert_value'] ?? QuestionType::NO);
+            $input['alert_value'] = in_array($alert, [QuestionType::YES, QuestionType::NO, ''], true) ? $alert : QuestionType::NO;
+        } else {
+            $input['alert_value'] = '';
+        }
+
+        if (isset($input['allow_note'])) {
+            $input['allow_note'] = (int) (bool) $input['allow_note'];
+        }
+        if (isset($input['photos'])) {
+            $input['photos'] = min(Answer::PHOTOS_REQUIRED, max(Answer::PHOTOS_NONE, (int) $input['photos']));
         }
 
         return $input;

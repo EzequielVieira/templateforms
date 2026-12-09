@@ -21,6 +21,8 @@ class TicketForm extends CommonDBChild
     public static $items_id        = 'tickets_id';
     public static $logs_for_parent = false;
 
+    private const MAX_NOTE = 10000;
+
     public static function getTypeName($nb = 0)
     {
         return _n('Form', 'Forms', $nb, 'templateforms');
@@ -49,14 +51,47 @@ class TicketForm extends CommonDBChild
         ])));
     }
 
-    /** @return string[] textos das perguntas obrigatórias ainda sem resposta */
+    /** @return array<string, mixed>|null resposta deste formulário */
+    public function getAnswer(int $answers_id): ?array
+    {
+        foreach ($this->getAnswers() as $row) {
+            if ((int) $row['id'] === $answers_id) {
+                return $row;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Pendências que impedem a solução: pergunta obrigatória sem resposta ou foto exigida
+     * que não foi enviada.
+     *
+     * @return string[]
+     */
     public function getPendingMandatory(): array
     {
-        $pending = array_filter(
-            $this->getAnswers(),
-            static fn(array $row): bool => $row['is_mandatory'] && $row['value'] === null
-        );
-        return array_values(array_column($pending, 'name'));
+        $photos  = null;
+        $pending = [];
+        foreach ($this->getAnswers() as $row) {
+            if ($row['is_mandatory'] && $row['value'] === null) {
+                $pending[] = $row['name'];
+            } elseif ((int) ($row['photos'] ?? 0) === Answer::PHOTOS_REQUIRED) {
+                $photos ??= Photos::forForm($this);
+                if (($photos[(int) $row['id']] ?? []) === []) {
+                    $pending[] = sprintf(__('%s (photo)', 'templateforms'), $row['name']);
+                }
+            }
+        }
+        return $pending;
+    }
+
+    /** @return string[] perguntas com resposta não conforme */
+    public function getNonConformities(): array
+    {
+        return array_values(array_column(
+            array_filter($this->getAnswers(), [Answer::class, 'isNonConform']),
+            'name'
+        ));
     }
 
     /**
@@ -78,36 +113,65 @@ class TicketForm extends CommonDBChild
             || $ticket->haveAGroup(CommonITILActor::ASSIGN, $_SESSION['glpigroups'] ?? []);
     }
 
+    /** Enviar foto: além de responder, o perfil precisa poder anexar documentos ao chamado. */
+    public static function canAttach(Ticket $ticket): bool
+    {
+        return self::canAnswer($ticket) && $ticket->canAddItem('Document');
+    }
+
     /**
-     * Grava as respostas enviadas. Valores inválidos não são gravados e são devolvidos.
+     * Tirar uma foto: quem a enviou ou quem pode alterar qualquer chamado.
+     *
+     * @param array{users_id: int} $photo
+     */
+    public static function canRemovePhoto(Ticket $ticket, array $photo): bool
+    {
+        return self::canAnswer($ticket)
+            && ($photo['users_id'] === (int) Session::getLoginUserID() || Session::haveRight(Ticket::$rightname, UPDATE));
+    }
+
+    /**
+     * Grava as respostas e observações enviadas. Valores inválidos não são gravados e
+     * são devolvidos.
      *
      * @param array<int|string, mixed> $values id da resposta => valor
+     * @param array<int|string, mixed> $notes  id da resposta => observação
      * @return array{saved: int, invalid: string[]}
      */
-    public function saveAnswers(array $values): array
+    public function saveAnswers(array $values, array $notes = []): array
     {
         $saved   = 0;
         $invalid = [];
 
         foreach ($this->getAnswers() as $row) {
+            $changes = [];
+
             $value = $values[$row['id']] ?? null;
-            if (!is_string($value)) {
-                continue;
+            if (is_string($value)) {
+                try {
+                    $new = QuestionType::from($row['type'])->normalize($value, Question::decodeOptions($row['options']));
+                } catch (InvalidArgumentException) {
+                    $invalid[] = $row['name'];
+                    continue;
+                }
+                if ($new !== $row['value']) {
+                    $changes['value'] = $new;
+                }
             }
 
-            try {
-                $new = QuestionType::from($row['type'])->normalize($value, Question::decodeOptions($row['options']));
-            } catch (InvalidArgumentException) {
-                $invalid[] = $row['name'];
-                continue;
-            }
-            if ($new === $row['value']) {
-                continue;
+            $note = $notes[$row['id']] ?? null;
+            if (is_string($note) && ($row['allow_note'] ?? 1)) {
+                $note = trim(str_replace("\r\n", "\n", $note));
+                $note = $note === '' ? null : mb_substr($note, 0, self::MAX_NOTE);
+                if ($note !== $row['note']) {
+                    $changes['note'] = $note;
+                }
             }
 
-            $updated = (new Answer())->update([
-                'id'          => $row['id'],
-                'value'       => $new,
+            if ($changes === []) {
+                continue;
+            }
+            $updated = (new Answer())->update(['id' => $row['id']] + $changes + [
                 'users_id'    => (int) Session::getLoginUserID(),
                 'date_answer' => $_SESSION['glpi_currenttime'],
             ]);
@@ -116,26 +180,77 @@ class TicketForm extends CommonDBChild
                 continue;
             }
             $saved++;
-            $this->logChange($row, $new);
+            if (array_key_exists('value', $changes)) {
+                $this->logChange($row, $changes['value']);
+            }
+            if (array_key_exists('note', $changes)) {
+                $this->logNote($row, $changes['note']);
+            }
         }
 
         return ['saved' => $saved, 'invalid' => $invalid];
     }
 
+    /**
+     * Anexa fotos a uma resposta. Os arquivos já devem estar em GLPI_TMP_DIR.
+     *
+     * @param array{_filename?: string[], _prefix_filename?: string[]} $upload
+     *
+     * @throws InvalidArgumentException se a pergunta não aceita fotos
+     */
+    public function addPhotos(int $answers_id, array $upload): int
+    {
+        $answer = $this->getAnswer($answers_id);
+        if ($answer === null || (int) ($answer['photos'] ?? 0) === Answer::PHOTOS_NONE) {
+            throw new InvalidArgumentException(__('This question does not accept photos.', 'templateforms'));
+        }
+        return Photos::add($this, $answer, $upload);
+    }
+
+    public function removePhoto(int $answers_id, int $documents_id): bool
+    {
+        $answer = $this->getAnswer($answers_id);
+        return $answer !== null && Photos::remove($this, $answer, $documents_id);
+    }
+
     /** @param array<string, mixed> $row */
     private function logChange(array $row, ?string $new): void
     {
-        $format = static fn(?string $value): string => match (true) {
-            $row['type'] === QuestionType::Checkbox->value => $value === null ? __('No') : __('Yes'),
-            $value === null                                => '-',
-            default                                        => mb_strimwidth($value, 0, 70, '…'),
-        };
-        $message = sprintf(
+        $format = static fn(?string $value): string => $value === null && $row['type'] !== QuestionType::Checkbox->value
+            ? '-'
+            : mb_strimwidth(Answer::displayValue(['value' => $value] + $row), 0, 70, '…');
+        $this->log(sprintf(
             __('Form: %1$s: %2$s → %3$s', 'templateforms'),
             mb_strimwidth($row['name'], 0, 80, '…'),
             $format($row['value']),
             $format($new)
-        );
+        ));
+    }
+
+    /** @param array<string, mixed> $row */
+    private function logNote(array $row, ?string $new): void
+    {
+        $this->log(sprintf(
+            __('Form: %1$s: note: %2$s', 'templateforms'),
+            mb_strimwidth($row['name'], 0, 80, '…'),
+            $new === null ? '-' : mb_strimwidth(str_replace("\n", ' ', $new), 0, 90, '…')
+        ));
+    }
+
+    /** @param array<string, mixed> $row */
+    public function logPhotos(array $row, int $count, bool $added): void
+    {
+        $this->log(sprintf(
+            $added
+                ? _n('Form: %1$s: %2$d photo added', 'Form: %1$s: %2$d photos added', $count, 'templateforms')
+                : _n('Form: %1$s: %2$d photo removed', 'Form: %1$s: %2$d photos removed', $count, 'templateforms'),
+            mb_strimwidth($row['name'], 0, 80, '…'),
+            $count
+        ));
+    }
+
+    private function log(string $message): void
+    {
         Log::history(
             $this->fields['tickets_id'],
             Ticket::class,
@@ -151,6 +266,17 @@ class TicketForm extends CommonDBChild
     public static function onTicketAdded(Ticket $ticket): void
     {
         $templates_id = (int) ($ticket->fields['tickettemplates_id'] ?? 0);
+        if ($templates_id <= 0) {
+            // Até o GLPI 11.0.6 o modelo só fica gravado no chamado aberto pela tela; aberto
+            // por coletor de e-mail, API ou outro plugin, vale o da categoria, como nas versões novas.
+            $template     = $ticket->getITILTemplateToUse(
+                0,
+                (int) $ticket->fields['type'],
+                (int) $ticket->fields['itilcategories_id'],
+                (int) $ticket->fields['entities_id']
+            );
+            $templates_id = $template ? (int) $template->getID() : 0;
+        }
         if ($templates_id <= 0) {
             return;
         }
@@ -171,15 +297,10 @@ class TicketForm extends CommonDBChild
         }
 
         foreach ($questions as $question) {
-            (new Answer())->add([
-                'plugin_templateforms_ticketforms_id' => $forms_id,
-                'name'         => $question['name'],
-                'description'  => $question['description'],
-                'type'         => $question['type'],
-                'options'      => $question['options'],
-                'is_mandatory' => $question['is_mandatory'],
-                'rank'         => $question['rank'],
-            ]);
+            (new Answer())->add(
+                ['plugin_templateforms_ticketforms_id' => $forms_id, 'rank' => $question['rank']]
+                + array_intersect_key($question, array_flip(Question::COPIED_FIELDS))
+            );
         }
     }
 
@@ -187,6 +308,7 @@ class TicketForm extends CommonDBChild
     {
         $form = self::getForTicket((int) $ticket->getID());
         if ($form !== null) {
+            Photos::forget(array_map('intval', array_column($form->getAnswers(), 'id')));
             (new Answer())->deleteByCriteria(['plugin_templateforms_ticketforms_id' => $form->getID()], true, false);
             $form->delete(['id' => $form->getID()], true, false);
         }
@@ -208,6 +330,8 @@ class TicketForm extends CommonDBChild
 
     public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0)
     {
+        global $CFG_GLPI;
+
         if (!$item instanceof Ticket || Session::getCurrentInterface() !== 'central') {
             return false;
         }
@@ -216,16 +340,36 @@ class TicketForm extends CommonDBChild
             return false;
         }
 
+        $can_answer = self::canAnswer($item);
+        $photos     = Photos::forForm($form);
+        $answers    = array_map(static function (array $row) use ($item, $photos, $CFG_GLPI): array {
+            $row['options_list'] = Question::decodeOptions($row['options']);
+            $row['user_name']    = $row['users_id'] > 0 ? getUserName($row['users_id']) : '';
+            $row['display']      = Answer::displayValue($row);
+            $row['range']        = Answer::rangeLabel($row);
+            $row['nonconform']   = Answer::isNonConform($row);
+            $row['input_value']  = $row['type'] === QuestionType::Number->value && $row['value'] !== null
+                ? Answer::formatNumber(QuestionType::number((string) $row['value']) ?? (string) $row['value'])
+                : $row['value'];
+            $row['photo_list']   = array_map(static fn(array $photo): array => $photo + [
+                'url'        => $CFG_GLPI['root_doc'] . '/front/document.send.php?' . http_build_query([
+                    'docid' => $photo['id'], 'itemtype' => Ticket::class, 'items_id' => $item->getID(),
+                ]),
+                'can_remove' => self::canRemovePhoto($item, $photo),
+            ], $photos[(int) $row['id']] ?? []);
+            return $row;
+        }, $form->getAnswers());
+
         TemplateRenderer::getInstance()->display('@templateforms/ticket_tab.html.twig', [
-            'form'       => $form,
-            'answers'    => array_map(static function (array $row): array {
-                $row['options_list'] = Question::decodeOptions($row['options']);
-                $row['user_name']    = $row['users_id'] > 0 ? getUserName($row['users_id']) : '';
-                return $row;
-            }, $form->getAnswers()),
-            'pending'    => count($form->getPendingMandatory()),
-            'can_answer' => self::canAnswer($item),
-            'form_url'   => self::getFormURL(),
+            'form'        => $form,
+            'answers'     => $answers,
+            'pending'     => $form->getPendingMandatory(),
+            'nonconform'  => array_values(array_column(array_filter($answers, static fn(array $a): bool => $a['nonconform']), 'name')),
+            'can_answer'  => $can_answer,
+            'can_attach'  => self::canAttach($item),
+            'yesno'       => QuestionType::yesNoLabels(),
+            'form_url'    => self::getFormURL(),
+            'max_photos'  => Photos::MAX_PER_UPLOAD,
         ]);
         return true;
     }
@@ -241,17 +385,21 @@ class TicketForm extends CommonDBChild
         if (
             !$ticket instanceof Ticket
             || $ticket->isNewItem()
-            || $ticket->isSolved(true)
             || Session::getCurrentInterface() !== 'central'
         ) {
             return;
         }
-        $form    = self::getForTicket((int) $ticket->getID());
-        $pending = $form === null ? 0 : count($form->getPendingMandatory());
-        if ($pending > 0) {
+        $form = self::getForTicket((int) $ticket->getID());
+        if ($form === null) {
+            return;
+        }
+        $pending    = $ticket->isSolved(true) ? 0 : count($form->getPendingMandatory());
+        $nonconform = count($form->getNonConformities());
+        if ($pending > 0 || $nonconform > 0) {
             TemplateRenderer::getInstance()->display('@templateforms/pending_notice.html.twig', [
-                'pending' => $pending,
-                'tab_url' => self::getTabUrl((int) $ticket->getID()),
+                'pending'    => $pending,
+                'nonconform' => $nonconform,
+                'tab_url'    => self::getTabUrl((int) $ticket->getID()),
             ]);
         }
     }

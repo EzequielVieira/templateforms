@@ -49,7 +49,7 @@
                                 </td>
                                 <td>
                                     {{ question.type_label }}
-                                    {% if question.options_list %}<div class="text-muted small">{{ question.options_list|join(', ') }}</div>{% endif %}
+                                    <div class="text-muted small">{{ question.details|join(' · ') }}</div>
                                 </td>
                                 <td>{{ question.is_mandatory ? __('Yes') : __('No') }}</td>
                                 {% if can_edit %}

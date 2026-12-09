@@ -1,29 +1,52 @@
-<form method="post" action="{{ form_url }}" class="p-3" data-submit-once>
+<form method="post" action="{{ form_url }}" class="p-3" enctype="multipart/form-data" data-submit-once>
     <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="id" value="{{ form.getID() }}">
 
-    {% if pending > 0 %}
+    {% if pending|length > 0 %}
         <div class="alert alert-warning">
-            {{ _n('%d mandatory question without an answer.', '%d mandatory questions without an answer.', pending, 'templateforms')|format(pending) }}
+            {{ _n('%d mandatory question without an answer.', '%d mandatory questions without an answer.', pending|length, 'templateforms')|format(pending|length) }}
             {% if form.fields.is_blocking %}{{ __('The ticket cannot be solved until they are answered.', 'templateforms') }}{% endif %}
+            <div class="small mt-1">{{ pending|join('; ') }}</div>
         </div>
     {% else %}
         <div class="alert alert-success">{{ __('All mandatory questions are answered.', 'templateforms') }}</div>
+    {% endif %}
+    {% if nonconform|length > 0 %}
+        <div class="alert alert-danger">
+            <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>
+            {{ _n('%d non-conforming item', '%d non-conforming items', nonconform|length, 'templateforms')|format(nonconform|length) }}:
+            {{ nonconform|join('; ') }}
+        </div>
     {% endif %}
 
     {% for answer in answers %}
         {% set field_id = 'tf-answer-' ~ answer.id %}
         {% set field_name = 'answers[' ~ answer.id ~ ']' %}
         {% set disabled = can_answer ? '' : 'disabled' %}
-        <div class="mb-4">
+        <div class="mb-4 {{ answer.nonconform ? 'border-start border-3 border-danger ps-3' : '' }}">
+            {% set badge %}{% if answer.nonconform %}<span class="badge bg-danger-lt ms-2">{{ __('Non-conforming', 'templateforms') }}</span>{% endif %}{% endset %}
             {% if answer.type == 'checkbox' %}
                 <input type="hidden" name="{{ field_name }}" value="0" {{ disabled }}>
                 <label class="form-check mb-1">
                     <input type="checkbox" class="form-check-input" id="{{ field_id }}" name="{{ field_name }}" value="1" {{ answer.value ? 'checked' : '' }} {{ disabled }}>
                     <span class="form-check-label">{{ answer.name }}{% if answer.is_mandatory %}<span class="text-danger ms-1">*</span>{% endif %}</span>
                 </label>
+            {% elseif answer.type == 'yesno' %}
+                <div class="form-label {{ answer.is_mandatory ? 'required' : '' }}" id="{{ field_id }}-label">{{ answer.name }}{{ badge }}</div>
+                <input type="hidden" name="{{ field_name }}" value="" {{ disabled }}>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="btn-group" role="radiogroup" aria-labelledby="{{ field_id }}-label">
+                        {% for value, label in yesno %}
+                            <input type="radio" class="btn-check" name="{{ field_name }}" id="{{ field_id }}-{{ value }}" value="{{ value }}" autocomplete="off" {{ answer.value is same as(value) ? 'checked' : '' }} {{ disabled }}>
+                            <label class="btn btn-outline-{{ value == answer.alert_value ? 'danger' : 'secondary' }}" for="{{ field_id }}-{{ value }}">{{ label }}</label>
+                        {% endfor %}
+                    </div>
+                    {% if can_answer %}
+                        <button type="button" class="btn btn-sm btn-ghost-secondary" onclick="this.closest('div').querySelectorAll('input[type=radio]').forEach((r) => { r.checked = false; })">{{ __('Clear', 'templateforms') }}</button>
+                    {% endif %}
+                </div>
             {% else %}
-                <label class="form-label {{ answer.is_mandatory ? 'required' : '' }}" for="{{ field_id }}">{{ answer.name }}</label>
+                <label class="form-label {{ answer.is_mandatory ? 'required' : '' }}" for="{{ field_id }}">{{ answer.name }}{{ badge }}</label>
                 {% if answer.type == 'textarea' %}
                     <textarea class="form-control" id="{{ field_id }}" name="{{ field_name }}" rows="3" {{ disabled }}>{{ answer.value }}</textarea>
                 {% elseif answer.type == 'select' %}
@@ -33,11 +56,60 @@
                             <option value="{{ option }}" {{ answer.value is same as(option) ? 'selected' : '' }}>{{ option }}</option>
                         {% endfor %}
                     </select>
+                {% elseif answer.type == 'number' %}
+                    <div class="input-group" style="max-width: 20rem">
+                        <input type="text" inputmode="decimal" class="form-control" id="{{ field_id }}" name="{{ field_name }}" value="{{ answer.input_value }}" {{ disabled }}>
+                        {% if answer.unit %}<span class="input-group-text">{{ answer.unit }}</span>{% endif %}
+                    </div>
+                    {% if answer.range %}<div class="form-hint">{{ __('Expected: %s', 'templateforms')|format(answer.range) }}</div>{% endif %}
                 {% else %}
-                    <input type="{{ answer.type }}" class="form-control" id="{{ field_id }}" name="{{ field_name }}" value="{{ answer.value }}" {{ answer.type == 'number' ? 'step="any"' : '' }} {{ disabled }}>
+                    <input type="{{ answer.type }}" class="form-control" id="{{ field_id }}" name="{{ field_name }}" value="{{ answer.value }}" {{ disabled }}>
                 {% endif %}
             {% endif %}
             {% if answer.description %}<div class="form-hint">{{ answer.description|nl2br }}</div>{% endif %}
+
+            {% if answer.allow_note %}
+                {% if can_answer %}
+                    <details class="mt-2" {{ answer.note ? 'open' : '' }}>
+                        <summary class="text-secondary small">{{ __('Note', 'templateforms') }}</summary>
+                        <textarea class="form-control mt-1" name="notes[{{ answer.id }}]" rows="2" aria-label="{{ __('Note', 'templateforms') }}: {{ answer.name }}">{{ answer.note }}</textarea>
+                    </details>
+                {% elseif answer.note %}
+                    <div class="small mt-2"><span class="text-secondary">{{ __('Note', 'templateforms') }}:</span> {{ answer.note|nl2br }}</div>
+                {% endif %}
+            {% endif %}
+
+            {% if answer.photos > 0 %}
+                <div class="mt-2">
+                    {% if answer.photo_list %}
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            {% for photo in answer.photo_list %}
+                                <div class="position-relative">
+                                    <a href="{{ photo.url }}" target="_blank" rel="noopener" title="{{ photo.filename }}">
+                                        {% if photo.is_image %}
+                                            <img src="{{ photo.url }}" alt="{{ photo.filename }}" loading="lazy" class="rounded border" style="width: 96px; height: 96px; object-fit: cover">
+                                        {% else %}
+                                            <span class="d-inline-flex align-items-center rounded border p-2" style="height: 96px"><i class="ti ti-file me-1" aria-hidden="true"></i>{{ photo.filename }}</span>
+                                        {% endif %}
+                                    </a>
+                                    {% if photo.can_remove %}
+                                        <button type="submit" name="remove_photo" value="{{ answer.id }}:{{ photo.id }}" class="btn btn-icon btn-sm btn-danger position-absolute top-0 end-0 m-1" title="{{ __('Remove photo', 'templateforms') }}" aria-label="{{ __('Remove photo', 'templateforms') }}: {{ photo.filename }}" onclick="return confirm('{{ __('Remove this photo from the question and from the ticket attachments?', 'templateforms')|e('js') }}')"><i class="ti ti-x" aria-hidden="true"></i></button>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    {% if can_attach %}
+                        <label class="form-label small mb-1" for="{{ field_id }}-photos">
+                            <i class="ti ti-camera me-1" aria-hidden="true"></i>{{ answer.photos == 2 ? __('Photo (required)', 'templateforms') : __('Add photos', 'templateforms') }}
+                        </label>
+                        <input type="file" class="form-control form-control-sm" style="max-width: 28rem" id="{{ field_id }}-photos" name="photos[{{ answer.id }}][]" accept="image/*" multiple>
+                    {% elseif answer.photos == 2 and not answer.photo_list %}
+                        <div class="small text-warning">{{ __('Photo (required)', 'templateforms') }}</div>
+                    {% endif %}
+                </div>
+            {% endif %}
+
             {% if answer.user_name %}
                 <div class="text-muted small mt-1">{{ __('Last change: %1$s, %2$s', 'templateforms')|format(answer.user_name, answer.date_answer|formatted_datetime) }}</div>
             {% endif %}

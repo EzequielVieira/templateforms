@@ -1,5 +1,6 @@
 {# Campos de uma pergunta: usado para adicionar e para editar. #}
 {% set uid = 'tf' ~ random() %}
+{% set type = question.type|default('text') %}
 <div class="row g-3" id="{{ uid }}">
     <div class="col-12 col-md-6">
         <label class="form-label required" for="{{ uid }}-name">{{ __('Question', 'templateforms') }}</label>
@@ -9,7 +10,7 @@
         <label class="form-label" for="{{ uid }}-type">{{ __('Type', 'templateforms') }}</label>
         <select class="form-select" id="{{ uid }}-type" name="type">
             {% for value, label in types %}
-                <option value="{{ value }}" {{ question.type|default('text') == value ? 'selected' : '' }}>{{ label }}</option>
+                <option value="{{ value }}" {{ type == value ? 'selected' : '' }}>{{ label }}</option>
             {% endfor %}
         </select>
     </div>
@@ -20,10 +21,60 @@
             <span class="form-check-label">{{ __('Mandatory', 'templateforms') }}</span>
         </label>
     </div>
-    <div class="col-12" data-tf-options>
+
+    <div class="col-12" data-tf-for="select">
         <label class="form-label" for="{{ uid }}-options">{{ __('List options (one per line)', 'templateforms') }}</label>
         <textarea class="form-control" id="{{ uid }}-options" name="_options_text" rows="4">{{ question.options_list|default([])|join("\n") }}</textarea>
     </div>
+
+    <div class="col-12 col-md-6" data-tf-for="yesno">
+        <label class="form-label" for="{{ uid }}-alert">{{ __('Answer that indicates a problem', 'templateforms') }}</label>
+        <select class="form-select" id="{{ uid }}-alert" name="alert_value">
+            {% set alert = question.alert_value is defined and type == 'yesno' ? question.alert_value : 'no' %}
+            {% for value, label in {'no': __('No'), 'yes': __('Yes'), '': __('None', 'templateforms')} %}
+                <option value="{{ value }}" {{ alert == value ? 'selected' : '' }}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <div class="form-hint">{{ __('This answer is marked as non-conforming.', 'templateforms') }}</div>
+    </div>
+
+    <div class="col-12" data-tf-for="number">
+        <div class="row g-3">
+            <div class="col-4 col-md-2">
+                <label class="form-label" for="{{ uid }}-min">{{ __('Minimum', 'templateforms') }}</label>
+                <input type="text" inputmode="decimal" class="form-control" id="{{ uid }}-min" name="min_value" value="{{ question.min_text|default('') }}">
+            </div>
+            <div class="col-4 col-md-2">
+                <label class="form-label" for="{{ uid }}-max">{{ __('Maximum', 'templateforms') }}</label>
+                <input type="text" inputmode="decimal" class="form-control" id="{{ uid }}-max" name="max_value" value="{{ question.max_text|default('') }}">
+            </div>
+            <div class="col-4 col-md-2">
+                <label class="form-label" for="{{ uid }}-unit">{{ __('Unit', 'templateforms') }}</label>
+                <input type="text" class="form-control" id="{{ uid }}-unit" name="unit" maxlength="20" placeholder="°C, V, bar…" value="{{ question.unit|default('') }}">
+            </div>
+            <div class="col-12 col-md-6 d-flex align-items-end">
+                <div class="form-hint mb-2">{{ __('Optional. A value outside the range is marked as non-conforming.', 'templateforms') }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ uid }}-photos">{{ __('Photos', 'templateforms') }}</label>
+        <select class="form-select" id="{{ uid }}-photos" name="photos">
+            {% set photos = question.photos ?? 1 %}
+            {% for value, label in {0: __('Not allowed', 'templateforms'), 1: __('Optional', 'templateforms'), 2: __('Required', 'templateforms')} %}
+                <option value="{{ value }}" {{ photos == value ? 'selected' : '' }}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-12 col-md-6 d-flex align-items-end">
+        <input type="hidden" name="allow_note" value="0">
+        <label class="form-check mb-2">
+            <input type="checkbox" class="form-check-input" name="allow_note" value="1" {{ (question.allow_note ?? 1) ? 'checked' : '' }}>
+            <span class="form-check-label">{{ __('Allow a note', 'templateforms') }}</span>
+        </label>
+    </div>
+
     <div class="col-12">
         <label class="form-label" for="{{ uid }}-description">{{ __('Help text (optional)', 'templateforms') }}</label>
         <textarea class="form-control" id="{{ uid }}-description" name="description" rows="2">{{ question.description|default('') }}</textarea>
@@ -33,7 +84,9 @@
     (() => {
         const root = document.getElementById('{{ uid }}');
         const type = root.querySelector('select[name="type"]');
-        const toggle = () => root.querySelector('[data-tf-options]').classList.toggle('d-none', type.value !== 'select');
+        const toggle = () => root.querySelectorAll('[data-tf-for]').forEach((block) => {
+            block.classList.toggle('d-none', block.dataset.tfFor !== type.value);
+        });
         type.addEventListener('change', toggle);
         toggle();
     })();

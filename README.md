@@ -19,9 +19,22 @@ Requer GLPI 11.0 e PHP 8.2 ou superior. Não altera arquivos do GLPI.
 
 | Tipo | Observação |
 |---|---|
-| Texto curto, texto longo, número, data | |
+| Texto curto, texto longo, data | |
+| Número | Opcional: **mínimo**, **máximo** e **unidade** (°C, V, bar…). Fora da faixa, a resposta fica marcada como **não conforme**. Aceita vírgula decimal |
+| Sim / Não / Não se aplica | Em **Resposta que indica problema**, escolha qual resposta é não conforme (padrão: Não) |
 | Lista | Uma opção por linha |
-| Caixa de seleção | Se for obrigatória, precisa estar marcada. Para "Sim/Não", use uma lista |
+| Caixa de seleção | Se for obrigatória, precisa estar marcada |
+
+Em qualquer pergunta:
+
+- **Permitir observação:** o técnico pode escrever um comentário junto da resposta.
+- **Fotos:** não permitir, opcionais ou **obrigatória (pelo menos uma)**. As fotos viram
+  documentos do chamado, ligados à pergunta. Foto obrigatória que falta conta como
+  pendência, do mesmo jeito que uma resposta obrigatória vazia.
+
+O topo da aba mostra quantas perguntas foram respondidas, o que ainda falta e os itens
+não conformes. O relatório em PDF do [Técnico Móvel](https://github.com/EzequielVieira/tecnicomovel)
+mostra as respostas com faixa esperada, observações e fotos de cada pergunta.
 
 ## Regras
 
@@ -42,6 +55,17 @@ Requer GLPI 11.0 e PHP 8.2 ou superior. Não altera arquivos do GLPI.
 A recorrência depende da ação automática `RecurrentItems`. Ela vem no modo **GLPI**, que só
 roda quando alguém navega no sistema. Em produção, use o modo **CLI** com o cron do servidor
 (**Configurar > Ações automáticas**).
+
+## Atualização
+
+Substitua a pasta `templateforms` pela nova e, em **Configurar > Plug-ins**, clique em
+**Atualizar** e depois em **Ativar**. Não desinstale: desinstalar apaga as respostas. A
+atualização mantém perguntas e respostas e acrescenta as colunas novas.
+
+No GLPI 11.0.6, o chamado aberto pela tela completa só guarda o modelo usado quando o modelo
+vem do formulário. O plugin descobre o modelo pela categoria e pela entidade, como o GLPI faz
+ao abrir a tela, para que o formulário também apareça nesses chamados. O cache das telas é
+limpo na atualização.
 
 ## Desinstalação
 

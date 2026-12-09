@@ -65,14 +65,9 @@ class TemplateForm extends CommonDBChild
     {
         $copied = 0;
         foreach (Question::getForTemplate($from_id) as $row) {
-            $added = (new Question())->add([
-                'tickettemplates_id' => $to_id,
-                'name'               => $row['name'],
-                'description'        => $row['description'],
-                'type'               => $row['type'],
-                'options'            => $row['options'],
-                'is_mandatory'       => $row['is_mandatory'],
-            ]);
+            $added = (new Question())->add(
+                ['tickettemplates_id' => $to_id] + array_intersect_key($row, array_flip(Question::COPIED_FIELDS))
+            );
             $copied += $added ? 1 : 0;
         }
         return $copied;
@@ -95,9 +90,37 @@ class TemplateForm extends CommonDBChild
             return false;
         }
 
-        $questions = array_map(static function (array $row): array {
+        $bound     = static fn(mixed $value): string => $value === null || $value === ''
+            ? ''
+            : Answer::formatNumber(QuestionType::number((string) $value) ?? (string) $value);
+        $questions = array_map(static function (array $row) use ($bound): array {
             $row['options_list'] = Question::decodeOptions($row['options']);
             $row['type_label']   = QuestionType::tryFrom($row['type'])?->label() ?? $row['type'];
+            $row['min_text']     = $bound($row['min_value'] ?? null);
+            $row['max_text']     = $bound($row['max_value'] ?? null);
+
+            // Resumo das regras da pergunta, para a lista.
+            $details = [];
+            if ($row['options_list'] !== []) {
+                $details[] = implode(', ', $row['options_list']);
+            }
+            if (($range = Answer::rangeLabel($row)) !== '') {
+                $details[] = sprintf(__('Expected: %s', 'templateforms'), $range);
+            } elseif ($row['type'] === QuestionType::Number->value && $row['unit'] !== '') {
+                $details[] = $row['unit'];
+            }
+            if ($row['type'] === QuestionType::YesNo->value && $row['alert_value'] !== '') {
+                $details[] = sprintf(__('Problem if: %s', 'templateforms'), QuestionType::yesNoLabels()[$row['alert_value']] ?? $row['alert_value']);
+            }
+            $details[] = match ((int) $row['photos']) {
+                Answer::PHOTOS_REQUIRED => __('Photo required', 'templateforms'),
+                Answer::PHOTOS_OPTIONAL => __('Photos allowed', 'templateforms'),
+                default                 => __('No photos', 'templateforms'),
+            };
+            if (!$row['allow_note']) {
+                $details[] = __('No note', 'templateforms');
+            }
+            $row['details'] = $details;
             return $row;
         }, Question::getForTemplate((int) $item->getID()));
 

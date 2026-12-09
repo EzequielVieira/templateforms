@@ -1,4 +1,12 @@
+{% if pending > 0 %}
 <a class="alert alert-warning d-flex align-items-center m-2 mb-0 text-decoration-none" href="{{ tab_url }}">
     <i class="ti ti-forms me-2" aria-hidden="true"></i>
     <span>{{ _n('Form: %d mandatory question to answer', 'Form: %d mandatory questions to answer', pending, 'templateforms')|format(pending) }}</span>
 </a>
+{% endif %}
+{% if nonconform > 0 %}
+<a class="alert alert-danger d-flex align-items-center m-2 mb-0 text-decoration-none" href="{{ tab_url }}">
+    <i class="ti ti-alert-triangle me-2" aria-hidden="true"></i>
+    <span>{{ _n('Form: %d non-conforming item', 'Form: %d non-conforming items', nonconform, 'templateforms')|format(nonconform) }}</span>
+</a>
+{% endif %}

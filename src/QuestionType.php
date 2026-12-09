@@ -16,6 +16,12 @@ enum QuestionType: string
     case Date     = 'date';
     case Select   = 'select';
     case Checkbox = 'checkbox';
+    case YesNo    = 'yesno';
+
+    /** Respostas do tipo Sim / Não / Não se aplica, como ficam no banco. */
+    public const YES = 'yes';
+    public const NO  = 'no';
+    public const NA  = 'na';
 
     public function label(): string
     {
@@ -26,6 +32,7 @@ enum QuestionType: string
             self::Date     => __('Date', 'templateforms'),
             self::Select   => __('List', 'templateforms'),
             self::Checkbox => __('Checkbox', 'templateforms'),
+            self::YesNo    => __('Yes / No / Not applicable', 'templateforms'),
         };
     }
 
@@ -37,6 +44,16 @@ enum QuestionType: string
             $labels[$case->value] = $case->label();
         }
         return $labels;
+    }
+
+    /** @return array<string, string> respostas possíveis do tipo Sim / Não / Não se aplica */
+    public static function yesNoLabels(): array
+    {
+        return [
+            self::YES => __('Yes'),
+            self::NO  => __('No'),
+            self::NA  => __('N/A', 'templateforms'),
+        ];
     }
 
     /**
@@ -55,8 +72,8 @@ enum QuestionType: string
 
         switch ($this) {
             case self::Number:
-                $value = str_replace(',', '.', $value);
-                $valid = is_numeric($value);
+                $value = self::number($value);
+                $valid = $value !== null;
                 break;
             case self::Date:
                 $date  = DateTime::createFromFormat('!Y-m-d', $value);
@@ -68,6 +85,9 @@ enum QuestionType: string
             case self::Checkbox:
                 $valid = $value === '1';
                 break;
+            case self::YesNo:
+                $valid = in_array($value, [self::YES, self::NO, self::NA], true);
+                break;
             default:
                 $valid = true;
         }
@@ -76,5 +96,22 @@ enum QuestionType: string
             throw new InvalidArgumentException('Invalid answer');
         }
         return $value;
+    }
+
+    /**
+     * Número digitado com vírgula ou ponto decimal, como texto com ponto. Null se não for número.
+     */
+    public static function number(string $value): ?string
+    {
+        $value = str_replace([' ', ','], ['', '.'], trim($value));
+        if (preg_match('/^[+-]?(\d+(\.\d*)?|\.\d+)$/', $value) !== 1) {
+            return null;
+        }
+        // Tira zeros sobrando: "21.50" vira "21.5", "18.0000" (do banco) vira "18".
+        if (str_contains($value, '.')) {
+            $value = rtrim(rtrim($value, '0'), '.');
+        }
+        $value = (string) preg_replace('/^(-?)\./', '${1}0.', ltrim($value, '+'));
+        return $value === '-0' ? '0' : $value;
     }
 }

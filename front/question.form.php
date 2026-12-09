@@ -8,6 +8,7 @@ Session::checkRight(TicketTemplate::$rightname, UPDATE);
 $question = new Question();
 $input    = array_intersect_key($_POST, array_flip([
     'id', 'tickettemplates_id', 'name', 'description', 'type', '_options_text', 'is_mandatory',
+    'unit', 'min_value', 'max_value', 'alert_value', 'allow_note', 'photos',
 ]));
 
 if (isset($_POST['add'])) {
